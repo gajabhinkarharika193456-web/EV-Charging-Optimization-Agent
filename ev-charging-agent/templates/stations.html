@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Station Locator – VoltAssist{% endblock %}
+{% block page_title %}Charging Station Locator{% endblock %}
+
+{% block content %}
+<!-- Search Bar -->
+<div class="card-panel mb-4">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label fw-500">Location</label>
+      <div class="input-group">
+        <span class="input-group-text"><i class="bi bi-geo-alt"></i></span>
+        <input type="text" id="locationInput" class="form-control" value="{{ profile.location }}" placeholder="Enter city or address…" />
+      </div>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label fw-500">Charger Type</label>
+      <select id="chargerTypeFilter" class="form-select">
+        <option value="all">All Types</option>
+        <option value="DC Fast">DC Fast Charge</option>
+        <option value="Level 2">Level 2</option>
+        <option value="Level 1">Level 1</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label fw-500">Radius</label>
+      <select class="form-select">
+        <option>5 miles</option>
+        <option selected>10 miles</option>
+        <option>25 miles</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <button class="btn btn-primary w-100" id="searchBtn">
+        <i class="bi bi-search me-1"></i>Search
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Station List -->
+  <div class="col-lg-7">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-ev-station me-2 text-primary"></i>Nearby Stations</h6>
+        <span class="badge bg-primary-soft text-primary" id="stationCount">{{ stations|length }} found</span>
+      </div>
+      <div id="stationList">
+        {% for station in stations %}
+        <div class="station-card" data-id="{{ station.id }}">
+          <div class="station-header">
+            <div class="station-info">
+              <div class="station-name">{{ station.name }}</div>
+              <div class="station-address text-muted"><i class="bi bi-geo-alt-fill me-1"></i>{{ station.address }}</div>
+            </div>
+            <div class="station-distance">{{ station.distance }}</div>
+          </div>
+          <div class="station-meta">
+            <span class="charger-badge charger-{{ 'fast' if 'Fast' in station.type else 'l2' }}">
+              <i class="bi bi-lightning-charge-fill me-1"></i>{{ station.type }} · {{ station.power }}
+            </span>
+            <span class="avail-badge {% if station.available > 2 %}avail-good{% elif station.available > 0 %}avail-low{% else %}avail-none{% endif %}">
+              {{ station.available }}/{{ station.total }} available
+            </span>
+          </div>
+          <div class="station-details">
+            <span><i class="bi bi-currency-dollar me-1 text-success"></i>{{ station.price }}</span>
+            <span><i class="bi bi-wifi me-1 text-primary"></i>{{ station.network }}</span>
+            <span><i class="bi bi-star-fill me-1 text-warning"></i>{{ station.rating }}</span>
+          </div>
+          <div class="station-amenities">
+            {% for a in station.amenities %}
+            <span class="amenity-tag">{{ a }}</span>
+            {% endfor %}
+          </div>
+          <div class="station-actions">
+            <button class="btn btn-sm btn-outline-primary get-directions" data-address="{{ station.address }}">
+              <i class="bi bi-map me-1"></i>Directions
+            </button>
+            <button class="btn btn-sm btn-primary ask-ai-station" data-name="{{ station.name }}" data-type="{{ station.type }}">
+              <i class="bi bi-robot me-1"></i>Ask AI
+            </button>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Recommendations Panel -->
+  <div class="col-lg-5">
+    <div class="card-panel h-100">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-robot me-2 text-primary"></i>AI Recommendation</h6>
+        <button class="btn btn-sm btn-primary" id="getAiRec">
+          <i class="bi bi-stars me-1"></i>Analyze
+        </button>
+      </div>
+      <div id="aiStationRec" class="ai-rec-box">
+        <div class="ai-rec-placeholder">
+          <i class="bi bi-stars fs-3 text-warning"></i>
+          <p class="mt-2 text-muted">Click <strong>Analyze</strong> to get AI-powered station recommendations based on your vehicle and charging needs.</p>
+        </div>
+      </div>
+      <!-- Map placeholder -->
+      <div class="map-placeholder mt-3">
+        <i class="bi bi-map fs-2 text-muted"></i>
+        <div class="text-muted mt-2">Interactive map integration</div>
+        <div class="text-muted small">(Connect Google Maps API)</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById('searchBtn').addEventListener('click', async () => {
+  const loc = document.getElementById('locationInput').value;
+  const type = document.getElementById('chargerTypeFilter').value;
+  const btn = document.getElementById('searchBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Searching…';
+  const resp = await fetch('/api/stations/search', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({location: loc, type: type})
+  });
+  const data = await resp.json();
+  document.getElementById('stationCount').textContent = data.stations.length + ' found';
+  btn.disabled = false; btn.innerHTML = '<i class="bi bi-search me-1"></i>Search';
+  if (data.ai_recommendation) {
+    document.getElementById('aiStationRec').innerHTML =
+      `<div class="ai-insight-text"><i class="bi bi-stars text-warning me-2"></i><span>${data.ai_recommendation.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</span></div>`;
+  }
+});
+
+document.getElementById('getAiRec').addEventListener('click', async () => {
+  const box = document.getElementById('aiStationRec');
+  box.innerHTML = '<div class="ai-thinking"><span class="spinner-border spinner-border-sm me-2"></span>Analyzing stations…</div>';
+  const loc = document.getElementById('locationInput').value;
+  const type = document.getElementById('chargerTypeFilter').value;
+  const resp = await fetch('/api/stations/search', {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({location: loc, type: type})
+  });
+  const data = await resp.json();
+  box.innerHTML = data.ai_recommendation
+    ? `<div class="ai-insight-text"><i class="bi bi-stars text-warning me-2"></i><span>${data.ai_recommendation.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</span></div>`
+    : '<p class="text-muted">Unable to get AI recommendation. Please try again.</p>';
+});
+
+document.querySelectorAll('.get-directions').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const addr = encodeURIComponent(btn.dataset.address);
+    window.open(`https://maps.google.com/?q=${addr}`, '_blank');
+  });
+});
+
+document.querySelectorAll('.ask-ai-station').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const msg = `Tell me about charging my ${document.querySelector('.cs-item b')?.textContent || 'EV'} at ${btn.dataset.name} (${btn.dataset.type}). What should I expect in terms of time and cost?`;
+    sessionStorage.setItem('quickPrompt', msg);
+    window.location.href = '/chatbot';
+  });
+});
+</script>
+{% endblock %}

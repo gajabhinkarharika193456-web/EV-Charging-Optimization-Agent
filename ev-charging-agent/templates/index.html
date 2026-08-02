@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}VoltAssist – Smart EV Charging Agent{% endblock %}
+{% block page_title %}Home{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero-section">
+  <div class="hero-bg"></div>
+  <div class="container-fluid px-4">
+    <div class="row align-items-center min-vh-hero">
+      <div class="col-lg-7">
+        <div class="hero-badge"><i class="bi bi-lightning-charge-fill me-2"></i>Powered by IBM watsonx.ai Granite</div>
+        <h1 class="hero-title">Intelligent EV Charging<br><span class="text-gradient">Optimization Agent</span></h1>
+        <p class="hero-subtitle">
+          VoltAssist uses advanced AI to optimize your charging schedule, monitor battery health,
+          locate nearby stations, and reduce your energy costs — all personalized for your vehicle.
+        </p>
+        <div class="d-flex flex-wrap gap-3 mt-4">
+          <a href="{{ url_for('chatbot') }}" class="btn btn-primary btn-lg px-4">
+            <i class="bi bi-robot me-2"></i>Chat with VoltAssist
+          </a>
+          <a href="{{ url_for('dashboard') }}" class="btn btn-outline-primary btn-lg px-4">
+            <i class="bi bi-speedometer2 me-2"></i>View Dashboard
+          </a>
+        </div>
+        <div class="hero-stats mt-5">
+          <div class="stat-item"><span class="stat-value">$38</span><span class="stat-label">Avg. Monthly Cost</span></div>
+          <div class="stat-divider"></div>
+          <div class="stat-item"><span class="stat-value">94%</span><span class="stat-label">Battery Health</span></div>
+          <div class="stat-divider"></div>
+          <div class="stat-item"><span class="stat-value">146kg</span><span class="stat-label">CO₂ Saved</span></div>
+        </div>
+      </div>
+      <div class="col-lg-5 d-none d-lg-flex justify-content-center">
+        <div class="hero-visual">
+          <div class="ev-card">
+            <div class="ev-card-header">
+              <i class="bi bi-ev-front-fill"></i>
+              <span>{{ profile.vehicle }}</span>
+            </div>
+            <div class="battery-arc-wrapper">
+              <svg viewBox="0 0 200 120" class="battery-arc">
+                <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#e5e7eb" stroke-width="12" stroke-linecap="round"/>
+                <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="url(#battGrad)" stroke-width="12" stroke-linecap="round"
+                      stroke-dasharray="251" stroke-dashoffset="{{ (251 * (1 - 0.67))|int }}"/>
+                <defs>
+                  <linearGradient id="battGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" style="stop-color:#22c55e"/>
+                    <stop offset="100%" style="stop-color:#3b82f6"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div class="battery-pct">67%</div>
+              <div class="battery-label">Battery</div>
+            </div>
+            <div class="ev-stats-row">
+              <div class="ev-stat"><i class="bi bi-geo-alt text-primary"></i><span>187 mi</span></div>
+              <div class="ev-stat"><i class="bi bi-thermometer-half text-warning"></i><span>24°C</span></div>
+              <div class="ev-stat"><i class="bi bi-heart-pulse text-success"></i><span>94%</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Features Grid -->
+<section class="py-5 px-4">
+  <div class="section-header mb-4">
+    <h2 class="section-title">Everything You Need for Smarter EV Ownership</h2>
+    <p class="section-sub">AI-powered features designed to maximize your EV experience</p>
+  </div>
+  <div class="row g-4">
+    {% set features = [
+      ('robot', 'primary', 'AI Assistant', 'Chat with VoltAssist for personalized EV advice, charging tips, and real-time answers.', url_for('chatbot'), 'Open Chatbot'),
+      ('speedometer2', 'success', 'Live Dashboard', 'Monitor battery SoC, health, range, temperature, and charging status in real-time.', url_for('dashboard'), 'View Dashboard'),
+      ('geo-alt', 'info', 'Station Locator', 'Find nearby charging stations with live availability, pricing, and amenity details.', url_for('stations'), 'Find Stations'),
+      ('battery-charging', 'warning', 'Battery Health', 'AI analysis of your battery performance, degradation trends, and longevity tips.', url_for('battery'), 'Check Health'),
+      ('calendar-check', 'primary', 'Schedule Planner', 'AI-optimized charging schedules that save money using off-peak electricity rates.', url_for('schedule'), 'Plan Schedule'),
+      ('graph-up', 'success', 'Energy Insights', 'Detailed consumption analytics, cost breakdowns, and efficiency benchmarking.', url_for('insights'), 'View Insights'),
+    ] %}
+    {% for icon, color, title, desc, link, cta in features %}
+    <div class="col-md-6 col-xl-4">
+      <div class="feature-card h-100">
+        <div class="feature-icon-wrap bg-{{ color }}-soft">
+          <i class="bi bi-{{ icon }} text-{{ color }}"></i>
+        </div>
+        <h5 class="feature-title">{{ title }}</h5>
+        <p class="feature-desc text-muted">{{ desc }}</p>
+        <a href="{{ link }}" class="btn btn-{{ color }} btn-sm mt-auto">{{ cta }} <i class="bi bi-arrow-right ms-1"></i></a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Quick Actions -->
+<section class="py-4 px-4">
+  <div class="quick-actions-bar">
+    <div class="qa-title"><i class="bi bi-lightning-fill text-warning me-2"></i>Quick AI Actions</div>
+    <div class="qa-buttons">
+      <button class="btn btn-outline-primary btn-sm quick-prompt" data-prompt="What's the best time to charge my EV tonight to save money?">
+        <i class="bi bi-moon-stars me-1"></i>Best time to charge tonight
+      </button>
+      <button class="btn btn-outline-success btn-sm quick-prompt" data-prompt="Give me 5 tips to improve my EV battery health and longevity.">
+        <i class="bi bi-battery-full me-1"></i>Battery health tips
+      </button>
+      <button class="btn btn-outline-info btn-sm quick-prompt" data-prompt="Compare home charging vs public charging costs for my situation.">
+        <i class="bi bi-currency-dollar me-1"></i>Compare charging costs
+      </button>
+      <button class="btn btn-outline-warning btn-sm quick-prompt" data-prompt="How can I extend my EV's range in cold weather?">
+        <i class="bi bi-snow2 me-1"></i>Cold weather range tips
+      </button>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.querySelectorAll('.quick-prompt').forEach(btn => {
+  btn.addEventListener('click', () => {
+    sessionStorage.setItem('quickPrompt', btn.dataset.prompt);
+    window.location.href = "{{ url_for('chatbot') }}";
+  });
+});
+</script>
+{% endblock %}

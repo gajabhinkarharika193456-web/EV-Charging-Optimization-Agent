@@ -1,0 +1,129 @@
+{% extends "base.html" %}
+{% block title %}Agent Configuration – VoltAssist{% endblock %}
+{% block page_title %}Agent Configuration{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-gear me-2"></i>Agent Instructions Editor</h6>
+        <div class="d-flex gap-2">
+          <button class="btn btn-sm btn-outline-secondary" id="resetBtn">
+            <i class="bi bi-arrow-counterclockwise me-1"></i>Reset
+          </button>
+          <span class="badge bg-warning text-dark">Runtime Override</span>
+        </div>
+      </div>
+      <p class="text-muted small mb-3">
+        Customize VoltAssist's behavior, tone, expertise, and safety rules. Changes take effect immediately
+        for new conversations. These instructions guide the IBM watsonx.ai Granite model.
+      </p>
+      <form method="POST" action="{{ url_for('agent_config') }}">
+        <div class="mb-3">
+          <textarea
+            name="instructions"
+            id="instructionsEditor"
+            class="form-control font-mono"
+            rows="28"
+            style="font-size:.82rem;line-height:1.6;font-family:'Courier New',monospace;"
+          >{{ instructions }}</textarea>
+        </div>
+        <div class="d-flex gap-3">
+          <button type="submit" class="btn btn-primary px-4">
+            <i class="bi bi-save me-2"></i>Save Instructions
+          </button>
+          <button type="button" class="btn btn-outline-info" id="previewBtn">
+            <i class="bi bi-eye me-1"></i>Preview in Chat
+          </button>
+          <a href="{{ url_for('chatbot') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-robot me-1"></i>Test Agent
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <!-- Instructions Guide -->
+    <div class="card-panel mb-4">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-book me-2 text-info"></i>Configuration Guide</h6>
+      </div>
+      <div class="guide-items">
+        <div class="guide-item">
+          <div class="guide-icon bg-primary-soft"><i class="bi bi-person-badge text-primary"></i></div>
+          <div><div class="fw-600 small">Identity & Role</div><div class="text-muted xsmall">Define agent name, purpose, and specialization</div></div>
+        </div>
+        <div class="guide-item">
+          <div class="guide-icon bg-success-soft"><i class="bi bi-chat-dots text-success"></i></div>
+          <div><div class="fw-600 small">Tone & Style</div><div class="text-muted xsmall">Set communication style and response format</div></div>
+        </div>
+        <div class="guide-item">
+          <div class="guide-icon bg-warning-soft"><i class="bi bi-battery-charging text-warning"></i></div>
+          <div><div class="fw-600 small">EV Expertise</div><div class="text-muted xsmall">Configure domain knowledge and advice rules</div></div>
+        </div>
+        <div class="guide-item">
+          <div class="guide-icon bg-danger-soft"><i class="bi bi-shield-check text-danger"></i></div>
+          <div><div class="fw-600 small">Safety Rules</div><div class="text-muted xsmall">Define safety boundaries and escalation paths</div></div>
+        </div>
+        <div class="guide-item">
+          <div class="guide-icon bg-info-soft"><i class="bi bi-list-ul text-info"></i></div>
+          <div><div class="fw-600 small">Response Format</div><div class="text-muted xsmall">Control output structure, length, and style</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Model Info -->
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-cpu me-2 text-secondary"></i>Active Model</h6>
+      </div>
+      <div class="model-info-card">
+        <div class="model-logo"><i class="bi bi-robot fs-2 text-primary"></i></div>
+        <div class="model-details">
+          <div class="fw-700">IBM Granite 3.3 8B Instruct</div>
+          <div class="text-muted small">ibm/granite-3-3-8b-instruct</div>
+          <div class="mt-2 d-flex gap-2 flex-wrap">
+            <span class="badge bg-primary-soft text-primary">watsonx.ai</span>
+            <span class="badge bg-success-soft text-success">1024 tokens</span>
+            <span class="badge bg-info-soft text-info">Temp: 0.7</span>
+          </div>
+        </div>
+      </div>
+      <div class="model-params mt-3">
+        <div class="param-row"><span>Max Tokens</span><b>1,024</b></div>
+        <div class="param-row"><span>Temperature</span><b>0.7</b></div>
+        <div class="param-row"><span>Top-P</span><b>0.9</b></div>
+        <div class="param-row"><span>Top-K</span><b>50</b></div>
+        <div class="param-row"><span>Repetition Penalty</span><b>1.1</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const originalInstructions = document.getElementById('instructionsEditor').value;
+document.getElementById('resetBtn').addEventListener('click', () => {
+  if (confirm('Reset to original instructions?')) {
+    document.getElementById('instructionsEditor').value = originalInstructions;
+  }
+});
+document.getElementById('previewBtn').addEventListener('click', () => {
+  const msg = 'Hello! Can you briefly introduce yourself and what you can help me with?';
+  sessionStorage.setItem('quickPrompt', msg);
+  window.location.href = '/chatbot';
+});
+
+// Character count
+const editor = document.getElementById('instructionsEditor');
+const footer = document.createElement('div');
+footer.className = 'text-muted small mt-1 text-end';
+editor.parentNode.appendChild(footer);
+const updateCount = () => { footer.textContent = editor.value.length.toLocaleString() + ' characters'; };
+editor.addEventListener('input', updateCount);
+updateCount();
+</script>
+{% endblock %}

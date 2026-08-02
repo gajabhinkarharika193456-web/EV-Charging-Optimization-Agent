@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – VoltAssist{% endblock %}
+{% block page_title %}Charging Dashboard{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <!-- Battery SoC Card -->
+  <div class="col-sm-6 col-xl-3">
+    <div class="metric-card">
+      <div class="metric-header">
+        <span class="metric-label">Battery Level</span>
+        <div class="metric-icon bg-success-soft"><i class="bi bi-battery-half text-success"></i></div>
+      </div>
+      <div class="metric-value">{{ data.battery_soc }}<span class="metric-unit">%</span></div>
+      <div class="progress mt-2" style="height:6px;border-radius:3px;">
+        <div class="progress-bar bg-success" style="width:{{ data.battery_soc }}%"></div>
+      </div>
+      <div class="metric-footer text-muted mt-1">Est. Range: <b>{{ data.estimated_range }} mi</b></div>
+    </div>
+  </div>
+
+  <!-- Battery Health Card -->
+  <div class="col-sm-6 col-xl-3">
+    <div class="metric-card">
+      <div class="metric-header">
+        <span class="metric-label">Battery Health</span>
+        <div class="metric-icon bg-primary-soft"><i class="bi bi-heart-pulse text-primary"></i></div>
+      </div>
+      <div class="metric-value">{{ data.battery_health }}<span class="metric-unit">%</span></div>
+      <div class="progress mt-2" style="height:6px;border-radius:3px;">
+        <div class="progress-bar bg-primary" style="width:{{ data.battery_health }}%"></div>
+      </div>
+      <div class="metric-footer text-muted mt-1">Cycles: <b>{{ data.charge_cycles }}</b> | Temp: <b>{{ data.battery_temp }}°C</b></div>
+    </div>
+  </div>
+
+  <!-- Monthly Cost Card -->
+  <div class="col-sm-6 col-xl-3">
+    <div class="metric-card">
+      <div class="metric-header">
+        <span class="metric-label">Monthly Cost</span>
+        <div class="metric-icon bg-warning-soft"><i class="bi bi-currency-dollar text-warning"></i></div>
+      </div>
+      <div class="metric-value">${{ "%.2f"|format(data.monthly_cost) }}</div>
+      <div class="metric-footer text-muted mt-1">{{ "%.1f"|format(data.monthly_kwh) }} kWh consumed</div>
+      <div class="metric-badge badge bg-success-soft text-success mt-2">vs. ICE: Save ~$120/mo</div>
+    </div>
+  </div>
+
+  <!-- CO2 Saved Card -->
+  <div class="col-sm-6 col-xl-3">
+    <div class="metric-card">
+      <div class="metric-header">
+        <span class="metric-label">CO₂ Avoided</span>
+        <div class="metric-icon bg-info-soft"><i class="bi bi-tree text-info"></i></div>
+      </div>
+      <div class="metric-value">{{ data.co2_saved }}<span class="metric-unit">kg</span></div>
+      <div class="metric-footer text-muted mt-1">≈ {{ data.trees_equivalent }} trees planted</div>
+      <div class="metric-badge badge bg-info-soft text-info mt-2">Great eco impact!</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Vehicle Status Panel -->
+  <div class="col-lg-5">
+    <div class="card-panel h-100">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-ev-front-fill me-2 text-primary"></i>{{ data.vehicle }}</h6>
+        <span class="status-badge status-idle">● Not Charging</span>
+      </div>
+      <div class="vehicle-detail-list">
+        {% set details = [
+          ('lightning-charge', 'Charging Status', data.charging_status, 'muted'),
+          ('plug', 'Connector', data.connector_type, 'muted'),
+          ('calendar-check', 'Next Schedule', data.next_schedule, 'primary'),
+          ('clock-history', 'Last Charge', data.last_charge, 'muted'),
+          ('currency-dollar', 'Last Charge Cost', '$' ~ "%.2f"|format(data.last_charge_cost), 'success'),
+          ('cpu', 'Software', data.software_version, 'muted'),
+        ] %}
+        {% for icon, label, value, color in details %}
+        <div class="detail-row">
+          <div class="detail-label"><i class="bi bi-{{ icon }} me-2 text-{{ color }}"></i>{{ label }}</div>
+          <div class="detail-value text-{{ color }}">{{ value }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      <a href="{{ url_for('battery') }}" class="btn btn-outline-primary btn-sm w-100 mt-3">
+        <i class="bi bi-battery-charging me-1"></i>Full Battery Report
+      </a>
+    </div>
+  </div>
+
+  <!-- Quick Schedule Panel -->
+  <div class="col-lg-7">
+    <div class="card-panel h-100">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-calendar-check me-2 text-success"></i>Tonight's Charging Plan</h6>
+        <a href="{{ url_for('schedule') }}" class="btn btn-sm btn-outline-success">Edit Plan</a>
+      </div>
+      <div class="schedule-timeline">
+        <div class="timeline-item active">
+          <div class="tl-time">10:00 PM</div>
+          <div class="tl-dot tl-start"></div>
+          <div class="tl-content">
+            <div class="tl-title">Charging Begins</div>
+            <div class="tl-desc">Level 2 · 7.2 kW · Off-peak rate ${{ data.home_rate }}/kWh</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="tl-time">2:30 AM</div>
+          <div class="tl-dot tl-mid"></div>
+          <div class="tl-content">
+            <div class="tl-title">Target Reached</div>
+            <div class="tl-desc">80% SoC · ~19.5 kWh added · Est. cost: $2.34</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="tl-time">8:00 AM</div>
+          <div class="tl-dot tl-end"></div>
+          <div class="tl-content">
+            <div class="tl-title">Departure Ready</div>
+            <div class="tl-desc">240 mi range · Battery conditioned</div>
+          </div>
+        </div>
+      </div>
+      <div class="schedule-summary">
+        <div class="sum-item"><i class="bi bi-lightning text-warning"></i><span>19.5 kWh</span></div>
+        <div class="sum-item"><i class="bi bi-currency-dollar text-success"></i><span>$2.34 est.</span></div>
+        <div class="sum-item"><i class="bi bi-clock text-primary"></i><span>4.5 hrs</span></div>
+        <div class="sum-item"><i class="bi bi-moon-stars text-info"></i><span>Off-peak</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AI Quick Analysis -->
+<div class="row g-4">
+  <div class="col-12">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-robot me-2 text-primary"></i>AI Daily Insight</h6>
+        <button class="btn btn-sm btn-primary" id="refreshInsight">
+          <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+        </button>
+      </div>
+      <div id="aiInsightBox" class="ai-insight-box">
+        <div class="ai-insight-text">
+          <i class="bi bi-stars text-warning me-2"></i>
+          <span>Your battery is at 67% with 187 miles of range. Tonight's off-peak charging window
+          (10 PM–6 AM) will cost approximately $2.34 to reach 80%. Consider pre-conditioning your
+          cabin 15 minutes before departure to maximize range. Your charging efficiency this week
+          is above average — great job using scheduled off-peak charging!</span>
+        </div>
+        <div class="d-flex gap-2 mt-3">
+          <a href="{{ url_for('chatbot') }}" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-robot me-1"></i>Ask VoltAssist
+          </a>
+          <a href="{{ url_for('insights') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-graph-up me-1"></i>Full Report
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById('refreshInsight')?.addEventListener('click', async () => {
+  const box = document.getElementById('aiInsightBox');
+  box.innerHTML = '<div class="ai-thinking"><span class="spinner-border spinner-border-sm me-2"></span>Generating AI insight…</div>';
+  const resp = await fetch('/api/chat', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({message: 'Give me a brief daily charging insight and tip for today based on my current battery status of 67% and 187 miles range.'})
+  });
+  const data = await resp.json();
+  box.innerHTML = `<div class="ai-insight-text"><i class="bi bi-stars text-warning me-2"></i><span>${data.response}</span></div>
+    <div class="d-flex gap-2 mt-3">
+      <a href="/chatbot" class="btn btn-sm btn-outline-primary"><i class="bi bi-robot me-1"></i>Ask VoltAssist</a>
+    </div>`;
+});
+</script>
+{% endblock %}

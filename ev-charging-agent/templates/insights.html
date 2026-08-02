@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}Energy Insights – VoltAssist{% endblock %}
+{% block page_title %}Energy Consumption Insights{% endblock %}
+
+{% block extra_head %}
+<style>
+  .chart-container { position:relative; height:260px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  {% set kpis = [
+    ('graph-up', 'primary', 'Efficiency Score', energy_data.efficiency_score|string + '/100', 'vs. 78 avg'),
+    ('lightning', 'success', 'Avg. Efficiency', energy_data.avg_efficiency, 'miles per kWh'),
+    ('moon-stars', 'info', 'Peak Usage Hour', energy_data.peak_usage_hour, 'most charging'),
+    ('cloud', 'warning', 'Grid Carbon', energy_data.carbon_intensity, 'current grid mix'),
+  ] %}
+  {% for icon, color, label, value, hint in kpis %}
+  <div class="col-sm-6 col-xl-3">
+    <div class="metric-card">
+      <div class="metric-header">
+        <span class="metric-label">{{ label }}</span>
+        <div class="metric-icon bg-{{ color }}-soft"><i class="bi bi-{{ icon }} text-{{ color }}"></i></div>
+      </div>
+      <div class="metric-value" style="font-size:1.5rem;">{{ value }}</div>
+      <div class="metric-footer text-muted mt-1">{{ hint }}</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Weekly Chart -->
+  <div class="col-lg-7">
+    <div class="card-panel h-100">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-bar-chart me-2 text-primary"></i>Weekly Energy Usage</h6>
+        <div class="btn-group btn-group-sm">
+          <button class="btn btn-outline-secondary active" onclick="showWeekly()">Week</button>
+          <button class="btn btn-outline-secondary" onclick="showMonthly()">Year</button>
+        </div>
+      </div>
+      <div class="chart-container">
+        <canvas id="energyChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charging Breakdown Donut -->
+  <div class="col-lg-5">
+    <div class="card-panel h-100">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-pie-chart me-2 text-info"></i>Charging Source Breakdown</h6>
+      </div>
+      <div class="chart-container" style="height:220px;">
+        <canvas id="breakdownChart"></canvas>
+      </div>
+      <div class="breakdown-legend mt-2">
+        <div class="legend-item"><span class="legend-dot" style="background:#22c55e"></span>Home Off-Peak {{ energy_data.charging_breakdown.home_offpeak }}%</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#3b82f6"></span>Home Peak {{ energy_data.charging_breakdown.home_peak }}%</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>Public L2 {{ energy_data.charging_breakdown.public_l2 }}%</div>
+        <div class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>DC Fast Charge {{ energy_data.charging_breakdown.dcfc }}%</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AI Insights -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="card-panel h-100">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-robot me-2 text-primary"></i>AI Energy Analysis</h6>
+        <div class="d-flex gap-2">
+          <select class="form-select form-select-sm" id="analysisPeriod" style="width:auto;">
+            <option>Last 7 days</option>
+            <option selected>Last 30 days</option>
+            <option>Last 3 months</option>
+          </select>
+          <button class="btn btn-sm btn-primary" id="analyzeBtn">
+            <i class="bi bi-stars me-1"></i>Analyze
+          </button>
+        </div>
+      </div>
+      <div id="aiAnalysis" class="ai-rec-box">
+        <div class="ai-rec-placeholder">
+          <i class="bi bi-graph-up-arrow fs-3 text-primary"></i>
+          <p class="mt-2 text-muted">Click <strong>Analyze</strong> to get AI-powered insights on your energy consumption patterns and cost optimization opportunities.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cost Estimator -->
+  <div class="col-lg-4">
+    <div class="card-panel h-100">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-calculator me-2 text-success"></i>Cost Estimator</h6>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-500">Energy Needed (kWh)</label>
+        <input type="number" class="form-control form-control-sm" id="energyKwh" value="30" min="1" max="150"/>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-500">Public L2 Rate ($/kWh)</label>
+        <input type="number" class="form-control form-control-sm" id="pubL2Rate" value="0.25" step="0.01"/>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-500">DCFC Rate ($/kWh)</label>
+        <input type="number" class="form-control form-control-sm" id="dcfcRate" value="0.35" step="0.01"/>
+      </div>
+      <button class="btn btn-success btn-sm w-100" id="estimateBtn">
+        <i class="bi bi-calculator me-1"></i>Calculate
+      </button>
+      <div id="costResult" class="mt-3"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Monthly Cost Table -->
+<div class="card-panel">
+  <div class="panel-header">
+    <h6 class="panel-title"><i class="bi bi-table me-2"></i>Monthly Summary</h6>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover">
+      <thead class="table-light">
+        <tr><th>Month</th><th>Energy (kWh)</th><th>Cost ($)</th><th>Avg $/kWh</th><th>Trend</th></tr>
+      </thead>
+      <tbody>
+        {% for i in range(energy_data.monthly_data.labels|length) %}
+        <tr>
+          <td>{{ energy_data.monthly_data.labels[i] }}</td>
+          <td>{{ energy_data.monthly_data.kwh[i] }}</td>
+          <td>${{ energy_data.monthly_data.cost[i] }}</td>
+          <td>${{ "%.3f"|format(energy_data.monthly_data.cost[i] / energy_data.monthly_data.kwh[i]) }}</td>
+          <td>
+            {% if i > 0 and energy_data.monthly_data.kwh[i] < energy_data.monthly_data.kwh[i-1] %}
+              <span class="text-success"><i class="bi bi-arrow-down"></i></span>
+            {% elif i > 0 %}
+              <span class="text-danger"><i class="bi bi-arrow-up"></i></span>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+// Chart data from Flask
+const weeklyData = {{ energy_data.weekly_data | tojson }};
+const monthlyData = {{ energy_data.monthly_data | tojson }};
+const breakdown  = {{ energy_data.charging_breakdown | tojson }};
+let energyChart;
+
+function buildEnergyChart(labels, kwh, costs) {
+  const ctx = document.getElementById('energyChart').getContext('2d');
+  if (energyChart) energyChart.destroy();
+  energyChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Energy (kWh)', data: kwh, backgroundColor: '#3b82f6aa', borderColor: '#3b82f6', borderWidth:1.5, borderRadius:4, yAxisID:'y' },
+        { label: 'Cost ($)', data: costs, type: 'line', borderColor: '#22c55e', backgroundColor:'#22c55e22', pointBackgroundColor:'#22c55e', tension:0.4, yAxisID:'y1' }
+      ]
+    },
+    options: { responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false},
+      scales: {
+        y: { beginAtZero:true, title:{display:true,text:'kWh'}, grid:{color:'#f0f0f0'} },
+        y1: { beginAtZero:true, position:'right', title:{display:true,text:'Cost ($)'}, grid:{drawOnChartArea:false} }
+      }
+    }
+  });
+}
+
+function showWeekly() { buildEnergyChart(weeklyData.labels, weeklyData.kwh, weeklyData.cost); }
+function showMonthly() { buildEnergyChart(monthlyData.labels, monthlyData.kwh, monthlyData.cost); }
+
+// Donut chart
+new Chart(document.getElementById('breakdownChart').getContext('2d'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Home Off-Peak','Home Peak','Public L2','DC Fast Charge'],
+    datasets: [{ data: [breakdown.home_offpeak, breakdown.home_peak, breakdown.public_l2, breakdown.dcfc],
+      backgroundColor: ['#22c55e','#3b82f6','#f59e0b','#ef4444'], borderWidth:2, borderColor:'#fff' }]
+  },
+  options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false} } }
+});
+
+showWeekly();
+
+document.getElementById('analyzeBtn').addEventListener('click', async () => {
+  const box = document.getElementById('aiAnalysis');
+  box.innerHTML = '<div class="ai-thinking"><span class="spinner-border spinner-border-sm me-2"></span>Analyzing consumption data…</div>';
+  const resp = await fetch('/api/insights/analyze', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({period: document.getElementById('analysisPeriod').value})
+  });
+  const data = await resp.json();
+  box.innerHTML = `<div class="ai-insight-text"><i class="bi bi-stars text-warning me-2"></i>
+    <span>${data.response.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</span></div>
+    <a href="/chatbot" class="btn btn-sm btn-outline-primary mt-3"><i class="bi bi-robot me-1"></i>Ask Follow-up</a>`;
+});
+
+document.getElementById('estimateBtn').addEventListener('click', async () => {
+  const result = document.getElementById('costResult');
+  result.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+  const resp = await fetch('/api/cost/estimate', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      energy_kwh: +document.getElementById('energyKwh').value,
+      public_l2_rate: +document.getElementById('pubL2Rate').value,
+      dcfc_rate: +document.getElementById('dcfcRate').value
+    })
+  });
+  const data = await resp.json();
+  result.innerHTML = `<div class="ai-insight-text small"><i class="bi bi-stars text-warning me-1"></i>
+    <span>${data.response.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</span></div>`;
+});
+</script>
+{% endblock %}

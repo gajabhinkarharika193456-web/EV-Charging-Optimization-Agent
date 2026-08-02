@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Battery Health – VoltAssist{% endblock %}
+{% block page_title %}Battery Health Monitor{% endblock %}
+
+{% block content %}
+<!-- Health Score Banner -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-4">
+    <div class="card-panel text-center h-100 d-flex flex-col-center">
+      <div class="health-ring-wrapper">
+        <svg viewBox="0 0 120 120" class="health-ring">
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#e5e7eb" stroke-width="10"/>
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#22c55e" stroke-width="10"
+            stroke-dasharray="{{ (314 * data.battery_health / 100)|int }} 314"
+            stroke-dashoffset="78" stroke-linecap="round" transform="rotate(-90 60 60)"/>
+        </svg>
+        <div class="health-pct">{{ data.battery_health }}%</div>
+        <div class="health-label">Battery Health</div>
+      </div>
+      <div class="health-grade mt-3">
+        {% if data.battery_health >= 90 %}
+          <span class="badge bg-success fs-6">Excellent</span>
+        {% elif data.battery_health >= 80 %}
+          <span class="badge bg-primary fs-6">Good</span>
+        {% elif data.battery_health >= 70 %}
+          <span class="badge bg-warning fs-6">Fair</span>
+        {% else %}
+          <span class="badge bg-danger fs-6">Poor</span>
+        {% endif %}
+      </div>
+      <p class="text-muted mt-2 small">Battery is performing above average for {{ data.charge_cycles }} charge cycles.</p>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="row g-3 h-100">
+      {% set metrics = [
+        ('battery-half', 'success', 'State of Charge', data.battery_soc|string + '%', data.battery_soc, 'Current SoC'),
+        ('lightning-charge', 'primary', 'Est. Range', data.estimated_range|string + ' mi', (data.estimated_range / 3)|int, 'Miles remaining'),
+        ('thermometer-half', 'warning', 'Battery Temp', data.battery_temp|string + '°C', (data.battery_temp / 60 * 100)|int, 'Optimal: 15–35°C'),
+        ('arrow-repeat', 'info', 'Charge Cycles', data.charge_cycles|string, (data.charge_cycles / 1500 * 100)|int, 'Total cycles used'),
+      ] %}
+      {% for icon, color, label, value, pct, hint in metrics %}
+      <div class="col-sm-6">
+        <div class="metric-card h-100">
+          <div class="metric-header">
+            <span class="metric-label">{{ label }}</span>
+            <div class="metric-icon bg-{{ color }}-soft"><i class="bi bi-{{ icon }} text-{{ color }}"></i></div>
+          </div>
+          <div class="metric-value">{{ value }}</div>
+          <div class="progress mt-2" style="height:6px;border-radius:3px;">
+            <div class="progress-bar bg-{{ color }}" style="width:{{ [pct,100]|min }}%"></div>
+          </div>
+          <div class="metric-footer text-muted mt-1">{{ hint }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- AI Analysis Section -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="card-panel h-100">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-robot me-2 text-primary"></i>AI Battery Analysis</h6>
+        <button class="btn btn-sm btn-primary" id="analyzeBtn">
+          <i class="bi bi-stars me-1"></i>Analyze
+        </button>
+      </div>
+      <div id="batteryAnalysis" class="ai-rec-box">
+        <div class="ai-rec-placeholder">
+          <i class="bi bi-battery-charging fs-3 text-primary"></i>
+          <p class="mt-2 text-muted">Click <strong>Analyze</strong> to get a detailed AI assessment of your battery health, degradation trends, and personalized recommendations.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card-panel h-100">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-sliders me-2"></i>Manual Input</h6>
+      </div>
+      <div class="row g-3">
+        <div class="col-6">
+          <label class="form-label small fw-500">SoC (%)</label>
+          <input type="number" id="i_soc" class="form-control form-control-sm" value="{{ data.battery_soc }}" min="0" max="100"/>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-500">Health (%)</label>
+          <input type="number" id="i_health" class="form-control form-control-sm" value="{{ data.battery_health }}" min="0" max="100"/>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-500">Temp (°C)</label>
+          <input type="number" id="i_temp" class="form-control form-control-sm" value="{{ data.battery_temp }}"/>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-500">Cycles</label>
+          <input type="number" id="i_cycles" class="form-control form-control-sm" value="{{ data.charge_cycles }}"/>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-500">Range (mi)</label>
+          <input type="number" id="i_range" class="form-control form-control-sm" value="{{ data.estimated_range }}"/>
+        </div>
+        <div class="col-6">
+          <label class="form-label small fw-500">Fast Charges/mo</label>
+          <input type="number" id="i_fast" class="form-control form-control-sm" value="5"/>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-sm w-100 mt-3" id="runAnalysis">
+        <i class="bi bi-cpu me-1"></i>Run AI Analysis
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Battery Tips -->
+<div class="card-panel">
+  <div class="panel-header">
+    <h6 class="panel-title"><i class="bi bi-lightbulb me-2 text-warning"></i>Battery Care Best Practices</h6>
+  </div>
+  <div class="row g-3">
+    {% set tips = [
+      ('battery-half', 'primary', 'Keep SoC 20–80%', 'Avoid charging to 100% for daily use. Reserve full charges for long trips only.'),
+      ('thermometer-low', 'info', 'Temperature Care', 'Park in shade/garage in extreme heat. Pre-condition battery in cold weather before driving.'),
+      ('lightning-charge', 'warning', 'Limit DC Fast Charging', 'Reserve DCFC for travel needs. Frequent fast charging accelerates degradation.'),
+      ('arrow-down-circle', 'danger', 'Avoid Deep Discharges', 'Never let the battery drop below 10%. Deep discharges stress battery chemistry.'),
+      ('calendar-check', 'success', 'Regular Scheduled Charging', 'Use scheduled charging for off-peak rates and to avoid full-charge sitting.'),
+      ('plug', 'secondary', 'Use Correct Charger', 'Always use manufacturer-approved charging equipment. Avoid uncertified cables.'),
+    ] %}
+    {% for icon, color, title, desc in tips %}
+    <div class="col-md-6 col-xl-4">
+      <div class="tip-card">
+        <div class="tip-icon bg-{{ color }}-soft"><i class="bi bi-{{ icon }} text-{{ color }}"></i></div>
+        <div>
+          <div class="fw-600 small">{{ title }}</div>
+          <div class="text-muted small">{{ desc }}</div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+async function runBatteryAnalysis() {
+  const box = document.getElementById('batteryAnalysis');
+  box.innerHTML = '<div class="ai-thinking"><span class="spinner-border spinner-border-sm me-2"></span>Analyzing battery health…</div>';
+  const payload = {
+    soc: +document.getElementById('i_soc').value,
+    health: +document.getElementById('i_health').value,
+    temperature: +document.getElementById('i_temp').value,
+    cycles: +document.getElementById('i_cycles').value,
+    range: +document.getElementById('i_range').value,
+    fast_charges: +document.getElementById('i_fast').value,
+    last_charge: '2 days ago'
+  };
+  const resp = await fetch('/api/battery/analyze', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const data = await resp.json();
+  box.innerHTML = `<div class="ai-insight-text"><i class="bi bi-stars text-warning me-2"></i>
+    <span>${data.response.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</span></div>
+    <a href="/chatbot" class="btn btn-sm btn-outline-primary mt-3"><i class="bi bi-robot me-1"></i>Ask Follow-up</a>`;
+}
+document.getElementById('analyzeBtn').addEventListener('click', runBatteryAnalysis);
+document.getElementById('runAnalysis').addEventListener('click', runBatteryAnalysis);
+</script>
+{% endblock %}

@@ -1,0 +1,222 @@
+{% extends "base.html" %}
+{% block title %}AI Assistant – VoltAssist{% endblock %}
+{% block page_title %}AI Charging Assistant{% endblock %}
+
+{% block content %}
+<div class="chatbot-layout">
+  <!-- Chat Area -->
+  <div class="chat-container">
+    <div class="chat-header">
+      <div class="d-flex align-items-center gap-3">
+        <div class="agent-avatar"><i class="bi bi-robot"></i></div>
+        <div>
+          <div class="agent-name">VoltAssist</div>
+          <div class="agent-status"><span class="status-dot"></span>Online · IBM watsonx.ai Granite</div>
+        </div>
+      </div>
+      <button class="btn btn-sm btn-outline-danger" id="clearChatBtn">
+        <i class="bi bi-trash me-1"></i>Clear
+      </button>
+    </div>
+
+    <div class="chat-messages" id="chatMessages">
+      <!-- Welcome Message -->
+      <div class="message assistant-message">
+        <div class="message-avatar"><i class="bi bi-robot"></i></div>
+        <div class="message-bubble">
+          <div class="message-text">
+            👋 Hi, I'm <strong>VoltAssist</strong>, your AI-powered EV charging expert!<br><br>
+            I can help you with:
+            <ul class="mt-2 mb-0">
+              <li>🔋 Charging schedules & optimization</li>
+              <li>🗺️ Nearby station recommendations</li>
+              <li>💡 Battery health & longevity tips</li>
+              <li>💰 Cost estimation & savings analysis</li>
+              <li>🌿 Eco-friendly driving advice</li>
+            </ul>
+            <div class="mt-2">What would you like to know?</div>
+          </div>
+          <div class="message-time">{{ 'Just now' }}</div>
+        </div>
+      </div>
+
+      <!-- Previous conversation history -->
+      {% for msg in history %}
+      <div class="message {% if msg.role == 'user' %}user-message{% else %}assistant-message{% endif %}">
+        {% if msg.role == 'assistant' %}<div class="message-avatar"><i class="bi bi-robot"></i></div>{% endif %}
+        <div class="message-bubble">
+          <div class="message-text">{{ msg.content }}</div>
+        </div>
+        {% if msg.role == 'user' %}<div class="message-avatar user-avatar">{{ profile.name[0]|upper }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Suggested Prompts -->
+    <div class="suggested-prompts" id="suggestedPrompts">
+      <button class="prompt-chip" onclick="sendPrompt(this)">⚡ Best charging time tonight</button>
+      <button class="prompt-chip" onclick="sendPrompt(this)">🔋 Improve battery life</button>
+      <button class="prompt-chip" onclick="sendPrompt(this)">💰 Cheapest charging option</button>
+      <button class="prompt-chip" onclick="sendPrompt(this)">🗺️ Nearest fast charger</button>
+      <button class="prompt-chip" onclick="sendPrompt(this)">🌿 Eco-driving tips</button>
+      <button class="prompt-chip" onclick="sendPrompt(this)">🏔️ Road trip charging plan</button>
+    </div>
+
+    <!-- Chat Input -->
+    <div class="chat-input-area">
+      <div class="chat-input-wrapper">
+        <textarea
+          id="chatInput"
+          class="chat-input"
+          placeholder="Ask VoltAssist anything about your EV charging…"
+          rows="1"
+          maxlength="2000"
+        ></textarea>
+        <button class="send-btn" id="sendBtn">
+          <i class="bi bi-send-fill"></i>
+        </button>
+      </div>
+      <div class="input-footer">
+        <span class="text-muted small">Powered by IBM watsonx.ai · Granite 3.3 8B Instruct</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar Panel -->
+  <div class="chat-sidebar">
+    <div class="cs-section">
+      <div class="cs-title"><i class="bi bi-person-circle me-2"></i>Your Profile</div>
+      <div class="cs-items">
+        <div class="cs-item"><span>Vehicle</span><b>{{ profile.vehicle }}</b></div>
+        <div class="cs-item"><span>Battery</span><b>{{ profile.battery_capacity }} kWh</b></div>
+        <div class="cs-item"><span>Charger</span><b>{{ profile.home_charger }}</b></div>
+        <div class="cs-item"><span>Rate</span><b>${{ profile.electricity_rate }}/kWh</b></div>
+        <div class="cs-item"><span>Location</span><b>{{ profile.location }}</b></div>
+      </div>
+    </div>
+
+    <div class="cs-section">
+      <div class="cs-title"><i class="bi bi-lightning-charge me-2"></i>Quick Topics</div>
+      <div class="d-flex flex-column gap-2">
+        <button class="btn btn-outline-primary btn-sm text-start" onclick="sendQuickMsg('Create an optimized charging schedule for tonight with departure at 8 AM')">
+          <i class="bi bi-calendar-check me-2"></i>Tonight's Schedule
+        </button>
+        <button class="btn btn-outline-success btn-sm text-start" onclick="sendQuickMsg('Analyze my battery health and give me specific tips to extend its life')">
+          <i class="bi bi-battery-charging me-2"></i>Battery Analysis
+        </button>
+        <button class="btn btn-outline-info btn-sm text-start" onclick="sendQuickMsg('What are the best nearby charging stations and which should I use for my situation?')">
+          <i class="bi bi-geo-alt me-2"></i>Station Guide
+        </button>
+        <button class="btn btn-outline-warning btn-sm text-start" onclick="sendQuickMsg('Calculate my monthly charging cost and suggest ways to reduce it')">
+          <i class="bi bi-currency-dollar me-2"></i>Cost Analysis
+        </button>
+        <button class="btn btn-outline-secondary btn-sm text-start" onclick="sendQuickMsg('Plan a 300-mile road trip charging strategy with stops and estimated costs')">
+          <i class="bi bi-map me-2"></i>Road Trip Plan
+        </button>
+      </div>
+    </div>
+
+    <div class="cs-section">
+      <div class="cs-title"><i class="bi bi-info-circle me-2"></i>Current Status</div>
+      <div class="cs-items">
+        <div class="cs-item"><span>Battery</span><b class="text-success">67% · 187 mi</b></div>
+        <div class="cs-item"><span>Health</span><b class="text-primary">94%</b></div>
+        <div class="cs-item"><span>Status</span><b class="text-muted">Not Charging</b></div>
+        <div class="cs-item"><span>Next</span><b class="text-info">Tonight 10 PM</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const chatMessages = document.getElementById('chatMessages');
+const chatInput   = document.getElementById('chatInput');
+const sendBtn     = document.getElementById('sendBtn');
+let isTyping = false;
+
+// Handle quick prompt from homepage
+const qp = sessionStorage.getItem('quickPrompt');
+if (qp) { sessionStorage.removeItem('quickPrompt'); chatInput.value = qp; sendMessage(); }
+
+function scrollBottom() { chatMessages.scrollTop = chatMessages.scrollHeight; }
+
+function appendMessage(role, text) {
+  const isUser = role === 'user';
+  const div = document.createElement('div');
+  div.className = `message ${isUser ? 'user-message' : 'assistant-message'} fade-in`;
+  const avatarHtml = isUser
+    ? `<div class="message-avatar user-avatar">{{ profile.name[0]|upper }}</div>`
+    : `<div class="message-avatar"><i class="bi bi-robot"></i></div>`;
+  const formattedText = text.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+  div.innerHTML = `
+    ${!isUser ? avatarHtml : ''}
+    <div class="message-bubble">
+      <div class="message-text">${formattedText}</div>
+      <div class="message-time">${new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</div>
+    </div>
+    ${isUser ? avatarHtml : ''}`;
+  chatMessages.appendChild(div);
+  scrollBottom();
+}
+
+function showTyping() {
+  const div = document.createElement('div');
+  div.className = 'message assistant-message fade-in';
+  div.id = 'typingIndicator';
+  div.innerHTML = `
+    <div class="message-avatar"><i class="bi bi-robot"></i></div>
+    <div class="message-bubble">
+      <div class="typing-dots"><span></span><span></span><span></span></div>
+    </div>`;
+  chatMessages.appendChild(div);
+  scrollBottom();
+}
+
+function removeTyping() { document.getElementById('typingIndicator')?.remove(); }
+
+async function sendMessage() {
+  const text = chatInput.value.trim();
+  if (!text || isTyping) return;
+  isTyping = true;
+  document.getElementById('suggestedPrompts').style.display = 'none';
+  chatInput.value = '';
+  chatInput.style.height = 'auto';
+  sendBtn.disabled = true;
+  appendMessage('user', text);
+  showTyping();
+  try {
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: text})
+    });
+    const data = await resp.json();
+    removeTyping();
+    appendMessage('assistant', data.response);
+  } catch (e) {
+    removeTyping();
+    appendMessage('assistant', 'Sorry, I encountered an error. Please try again.');
+  } finally {
+    isTyping = false;
+    sendBtn.disabled = false;
+    chatInput.focus();
+  }
+}
+
+function sendPrompt(btn) { chatInput.value = btn.textContent.replace(/^[^\s]+\s/, ''); sendMessage(); }
+function sendQuickMsg(msg) { chatInput.value = msg; sendMessage(); }
+
+sendBtn.addEventListener('click', sendMessage);
+chatInput.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); } });
+chatInput.addEventListener('input', () => { chatInput.style.height = 'auto'; chatInput.style.height = Math.min(chatInput.scrollHeight, 120) + 'px'; });
+document.getElementById('clearChatBtn').addEventListener('click', async () => {
+  if (!confirm('Clear chat history?')) return;
+  await fetch('/api/chat/clear', {method:'POST'});
+  chatMessages.innerHTML = '';
+  document.getElementById('suggestedPrompts').style.display = 'flex';
+});
+scrollBottom();
+</script>
+{% endblock %}

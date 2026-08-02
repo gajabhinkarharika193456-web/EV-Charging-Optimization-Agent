@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Schedule Planner – VoltAssist{% endblock %}
+{% block page_title %}Charging Schedule Planner{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Schedule Form -->
+  <div class="col-lg-5">
+    <div class="card-panel">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-sliders me-2"></i>Schedule Parameters</h6>
+      </div>
+      <form id="scheduleForm">
+        <div class="mb-3">
+          <label class="form-label fw-500">Current Battery Level</label>
+          <div class="d-flex align-items-center gap-3">
+            <input type="range" class="form-range flex-grow-1" id="currentSoc" min="0" max="100" value="67"
+                   oninput="document.getElementById('currentSocVal').textContent=this.value+'%'"/>
+            <span class="soc-display" id="currentSocVal">67%</span>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-500">Target Battery Level</label>
+          <div class="d-flex align-items-center gap-3">
+            <input type="range" class="form-range flex-grow-1" id="targetSoc" min="0" max="100" value="80"
+                   oninput="document.getElementById('targetSocVal').textContent=this.value+'%'"/>
+            <span class="soc-display" id="targetSocVal">80%</span>
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-500">Departure Time</label>
+          <input type="time" class="form-control" id="departureTime" value="08:00"/>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-500">Charging Window Preference</label>
+          <select class="form-select" id="chargingWindow">
+            <option value="Off-peak (10 PM – 6 AM)" selected>Off-peak (10 PM – 6 AM) — Cheapest</option>
+            <option value="Mid-peak (6 AM – 2 PM)">Mid-peak (6 AM – 2 PM)</option>
+            <option value="Immediate">Start Immediately</option>
+            <option value="Custom">Custom Window</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-500">Priority</label>
+          <div class="btn-group w-100" role="group">
+            <input type="radio" class="btn-check" name="priority" id="p_cost" value="cost" checked/>
+            <label class="btn btn-outline-success" for="p_cost"><i class="bi bi-currency-dollar me-1"></i>Cost</label>
+            <input type="radio" class="btn-check" name="priority" id="p_speed" value="speed"/>
+            <label class="btn btn-outline-primary" for="p_speed"><i class="bi bi-lightning me-1"></i>Speed</label>
+            <input type="radio" class="btn-check" name="priority" id="p_battery" value="battery"/>
+            <label class="btn btn-outline-warning" for="p_battery"><i class="bi bi-battery-half me-1"></i>Battery</label>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">
+          <i class="bi bi-robot me-2"></i>Generate AI Schedule
+        </button>
+      </form>
+    </div>
+
+    <!-- Electricity Rate Info -->
+    <div class="card-panel mt-4">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-lightning-charge me-2 text-warning"></i>Your Electricity Rates</h6>
+      </div>
+      <div class="rate-table">
+        <div class="rate-row"><span>Off-Peak (10 PM–6 AM)</span><b class="text-success">$0.08/kWh</b></div>
+        <div class="rate-row"><span>Mid-Peak (6 AM–2 PM)</span><b class="text-warning">$0.12/kWh</b></div>
+        <div class="rate-row"><span>Peak (2 PM–10 PM)</span><b class="text-danger">$0.22/kWh</b></div>
+        <div class="rate-row"><span>Home Avg Rate</span><b class="text-primary">${{ profile.electricity_rate }}/kWh</b></div>
+      </div>
+      <a href="{{ url_for('profile') }}" class="btn btn-sm btn-outline-secondary w-100 mt-2">
+        <i class="bi bi-pencil me-1"></i>Update Rates in Profile
+      </a>
+    </div>
+  </div>
+
+  <!-- Generated Schedule -->
+  <div class="col-lg-7">
+    <div class="card-panel h-100">
+      <div class="panel-header">
+        <h6 class="panel-title"><i class="bi bi-robot me-2 text-primary"></i>AI-Generated Schedule</h6>
+        <div id="scheduleStatus"></div>
+      </div>
+      <div id="scheduleResult">
+        <div class="empty-state">
+          <i class="bi bi-calendar-plus fs-1 text-muted"></i>
+          <h5 class="mt-3 text-muted">No Schedule Yet</h5>
+          <p class="text-muted">Fill in the parameters and click "Generate AI Schedule" to get your optimized charging plan.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Saved Schedules -->
+<div class="card-panel mt-4">
+  <div class="panel-header">
+    <h6 class="panel-title"><i class="bi bi-bookmark me-2"></i>Schedule Templates</h6>
+  </div>
+  <div class="row g-3">
+    {% set templates = [
+      ('Daily Commuter', 'Charge overnight to 80% ready for 8 AM. Off-peak optimized.', '10:00 PM', '80%', '$1.92', 'success'),
+      ('Long Trip Prep', 'Full charge to 95% for range maximization. Next-day departure.', '8:00 PM', '95%', '$3.84', 'primary'),
+      ('Quick Top-Up', 'Fast 30-min boost to 60% during mid-day break.', 'Now', '60%', '$2.10', 'warning'),
+      ('Weekend Leisure', 'Slow trickle charge over weekend. Battery-health optimized.', '11:00 PM', '75%', '$1.44', 'info'),
+    ] %}
+    {% for name, desc, start, target, cost, color in templates %}
+    <div class="col-md-6 col-xl-3">
+      <div class="template-card border-{{ color }}">
+        <div class="template-name text-{{ color }}">{{ name }}</div>
+        <div class="template-desc text-muted small">{{ desc }}</div>
+        <div class="template-meta">
+          <span><i class="bi bi-clock me-1"></i>{{ start }}</span>
+          <span><i class="bi bi-battery-half me-1"></i>{{ target }}</span>
+          <span><i class="bi bi-currency-dollar me-1"></i>{{ cost }}</span>
+        </div>
+        <button class="btn btn-{{ color }} btn-sm w-100 mt-2 use-template"
+                data-name="{{ name }}" data-target="{{ target.replace('%','') }}" data-start="{{ start }}">
+          Use Template
+        </button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.getElementById('scheduleForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const result = document.getElementById('scheduleResult');
+  const status = document.getElementById('scheduleStatus');
+  result.innerHTML = '<div class="ai-thinking text-center py-4"><span class="spinner-border me-2"></span>Generating your optimized schedule…</div>';
+  status.innerHTML = '<span class="badge bg-warning text-dark">Generating…</span>';
+
+  const payload = {
+    current_soc: +document.getElementById('currentSoc').value,
+    target_soc: +document.getElementById('targetSoc').value,
+    departure_time: document.getElementById('departureTime').value,
+    charging_window: document.getElementById('chargingWindow').value,
+    priority: document.querySelector('[name="priority"]:checked').value
+  };
+
+  const resp = await fetch('/api/schedule/generate', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify(payload)
+  });
+  const data = await resp.json();
+  status.innerHTML = '<span class="badge bg-success">✓ Generated</span>';
+  result.innerHTML = `
+    <div class="ai-insight-text">
+      <i class="bi bi-stars text-warning me-2"></i>
+      <span>${data.response.replace(/\n/g,'<br>').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>')}</span>
+    </div>
+    <div class="d-flex gap-2 mt-3">
+      <button class="btn btn-sm btn-success"><i class="bi bi-check me-1"></i>Apply Schedule</button>
+      <a href="/chatbot" class="btn btn-sm btn-outline-primary"><i class="bi bi-robot me-1"></i>Refine with AI</a>
+    </div>`;
+});
+
+document.querySelectorAll('.use-template').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.getElementById('targetSoc').value = btn.dataset.target;
+    document.getElementById('targetSocVal').textContent = btn.dataset.target + '%';
+    document.getElementById('scheduleForm').dispatchEvent(new Event('submit'));
+  });
+});
+</script>
+{% endblock %}
